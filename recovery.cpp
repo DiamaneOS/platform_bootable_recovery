@@ -41,6 +41,7 @@
 #include <fs_mgr/roots.h>
 #include <ziparchive/zip_archive.h>
 
+#include "bootloader_after_wipe.h"
 #include "bootloader_message/bootloader_message.h"
 #include "install/adb_install.h"
 #include "install/fuse_install.h"
@@ -720,6 +721,9 @@ Device::BuiltinAction start_recovery(Device* device, const std::vector<std::stri
   }
   optind = 1;
 
+  // DiamaneOS: a one-shot request from the install, cleared here.
+  const bool bootloader_after_wipe = TakeBootloaderAfterWipe(args);
+
   printf("stage is [%s]\n", device->GetStage().value_or("").c_str());
   printf("reason is [%s]\n", device->GetReason().value_or("").c_str());
 
@@ -830,6 +834,10 @@ Device::BuiltinAction start_recovery(Device* device, const std::vector<std::stri
     CHECK(device->GetReason().has_value());
     if (!WipeData(device, should_keep_memtag_mode, data_fstype)) {
       status = INSTALL_ERROR;
+    }
+    // DiamaneOS: back to the bootloader after a wipe the bootloader asked for.
+    if (bootloader_after_wipe) {
+      next_action = Device::REBOOT_BOOTLOADER;
     }
   } else if (should_prompt_and_wipe_data) {
     // Trigger the logging to capture the cause, even if user chooses to not wipe data.

@@ -145,6 +145,7 @@ cc_library_static {
     ],
 
     srcs: [
+        "bootloader_after_wipe.cpp",
         "recovery.cpp",
     ],
 
