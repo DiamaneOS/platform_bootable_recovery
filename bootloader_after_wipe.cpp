@@ -59,13 +59,23 @@ bool TakeBootloaderAfterWipe(const std::vector<std::string>& args) {
     return false;
   }
 
-  // The bootloader's wipe request is --wipe_data with at most a --reason.
+  // The bootloader's lock and unlock wipe fills only the recovery field of the
+  // boot message, with --wipe_data, a --reason and a --locale. Android's wipe
+  // requests carry the same arguments, but always with the boot-recovery
+  // command, so an empty command tells the two apart.
+  bootloader_message boot = {};
+  if (!read_bootloader_message_from(&boot, misc, &err)) {
+    LOG(ERROR) << "Failed to read the boot message: " << err;
+    return false;
+  }
+  const bool from_bootloader = boot.command[0] == '\0';
   const bool wipe = std::find(args.begin(), args.end(), "--wipe_data") != args.end();
   const bool only_wipe = args.size() > 1 && std::all_of(args.begin() + 1, args.end(),
       [](const std::string& arg) {
-        return arg == "--wipe_data" || android::base::StartsWith(arg, "--reason=");
+        return arg == "--wipe_data" || android::base::StartsWith(arg, "--reason=") ||
+               android::base::StartsWith(arg, "--locale=");
       });
-  if (!wipe || !only_wipe) {
+  if (!from_bootloader || !wipe || !only_wipe) {
     LOG(INFO) << "Cleared the bootloader-after-wipe request without using it";
     return false;
   }
